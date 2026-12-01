@@ -6,7 +6,7 @@
 #  - header strip  (y 60-120)            -> 720 wide at y 250
 #  - photo/diagram frame (48,293 984x984) -> 720x720 at y 305
 #  - text block    (y 1440-1820)          -> 720 wide at y 1045
-#  - footer strip  (y 1812-1888)          -> 720 wide at y 1340
+#  - footer strip  (y 1812-1888)          -> 720 wide at y 1340, only 5.2-55.4s (it would cover the intro/outro e/ts logo)
 #  - intro/outro logo area (y 200-1500) kept as is before 5.3s and from 55.4s; outro rider lifted to y 500
 in="$1"; out="$2"; BG=0xE1D9CE
 ffmpeg -v error -y -i "$in" -f lavfi -i "color=c=$BG:s=1080x1920:r=30:d=60" -f lavfi -i anullsrc=r=48000:cl=stereo -filter_complex "
@@ -21,6 +21,6 @@ ffmpeg -v error -y -i "$in" -f lavfi -i "color=c=$BG:s=1080x1920:r=30:d=60" -f l
 [v1][frame]overlay=180:305:enable='between(t,5.3,55.4)'[v2];
 [v2][text]overlay=180:1045:enable='between(t,5.3,55.4)'[v3];
 [v3][head]overlay=180:250[v4];
-[v4][foot]overlay=180:1340[v5];
+[v4][foot]overlay=180:1340:enable='between(t,5.2,55.4)'[v5];
 [v5][ride]overlay=0:500:enable='gte(t,55.4)',setpts=0.5*PTS,fps=30,format=yuv420p,setsar=1[v]" \
  -map "[v]" -map 2:a -t 30 -c:v libx264 -preset slow -crf 16 -profile:v high -c:a aac -b:a 64k -movflags +faststart "$out"
