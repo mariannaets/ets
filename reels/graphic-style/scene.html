@@ -24,18 +24,18 @@ const col = (h, k = 1) => { const c = hex(h), m = .58 * N * k; return `rgb(${c.m
 const clamp=(x,a=0,b=1)=>Math.min(b,Math.max(a,x)), p=(t,a,b)=>clamp((t-a)/(b-a)), lerp=(a,b,x)=>a+(b-a)*x;
 const sine=(x)=>-(Math.cos(Math.PI*x)-1)/2;
 let seed = 7; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
-const S = 74, OX = 480, OY = 790;           // iso unit and origin
+const S = 72, OX = 540, OY = 640;           // iso unit and origin
 const iso = (x, y, z) => [OX + (x - y) * S * .866, OY + (x + y) * S * .5 - z * S];
 
 /* ---------- drawing helpers ---------- */
-function poly(pts, fill, lw = 2.4) {
+function poly(pts, fill, lw = 3.2) {
   g.beginPath(); pts.forEach(([x,y],i)=>i?g.lineTo(x,y):g.moveTo(x,y)); g.closePath();
   if (fill) { g.fillStyle = fill; g.fill(); }
   if (lw) { g.lineWidth = lw; g.strokeStyle = P.ink; g.lineJoin = 'round'; g.stroke(); }
 }
 const P3 = (pts) => pts.map(q => iso(...q));
 function line(a, b, lw = 2.4, c = P.ink) { g.beginPath(); g.moveTo(...a); g.lineTo(...b); g.lineWidth = lw; g.strokeStyle = c; g.lineCap = 'round'; g.stroke(); }
-function circ(x, y, r, fill, lw = 2.4) { g.beginPath(); g.arc(x, y, r, 0, 7); if (fill) { g.fillStyle = fill; g.fill(); } if (lw) { g.lineWidth = lw; g.strokeStyle = P.ink; g.stroke(); } }
+function circ(x, y, r, fill, lw = 3) { g.beginPath(); g.arc(x, y, r, 0, 7); if (fill) { g.fillStyle = fill; g.fill(); } if (lw) { g.lineWidth = lw; g.strokeStyle = P.ink; g.stroke(); } }
 function blob(x, y, r, fill) { // scalloped tree crown, outline only around the union
   const k = [[0,0,1],[-.55,.15,.7],[.55,.15,.7],[-.3,-.5,.65],[.3,-.5,.65],[0,.45,.7]];
   k.forEach(([a,b,s]) => circ(x+a*r, y+b*r, s*r, P.ink, 0));
@@ -50,15 +50,15 @@ function sky(t) {
   const c = day.map((v,i)=>Math.round(lerp(lerp(v, dusk[i], d1), night[i], d2)));
   g.fillStyle = `rgb(${c})`; g.fillRect(0, 0, W, H);
   // sun rises, then sets
-  const sx = 860, sy = lerp(440, 150, sine(p(t, 0, 4.5))) + 400 * p(t, 5.0, 7.4);
+  const sx = 110, sy = lerp(420, 120, sine(p(t, 0, 4.5))) + 400 * p(t, 5.0, 7.4);
   circ(sx, sy, 44, P.mustard, 2.4);
   for (let k = 0; k < 12; k++) { const a = k * .5236 + t * .2; line([sx+Math.cos(a)*56, sy+Math.sin(a)*56], [sx+Math.cos(a)*70, sy+Math.sin(a)*70], 3, `rgba(28,28,30,${1-p(t,5,6.5)})`); }
   // stars and moon at night
   STARS.forEach(([x,y,ph,r]) => { const a = p(t, 7.2, 8.6) * (.5 + .5 * Math.sin(t * 3 + ph)); if (a > 0) circ(x, y, r, `rgba(255,248,214,${a})`, 0); });
   const mo = p(t, 7.4, 8.8);
-  if (mo > 0) { g.globalAlpha = mo; circ(190, lerp(200, 150, mo), 34, P.cream, 2.4); circ(206, lerp(192, 142, mo), 30, `rgb(${c})`, 0); g.globalAlpha = 1; }
+  if (mo > 0) { g.globalAlpha = mo; circ(120, lerp(200, 140, mo), 34, P.cream, 2.4); circ(136, lerp(192, 132, mo), 30, `rgb(${c})`, 0); g.globalAlpha = 1; }
   // hot-air balloon rising and swaying
-  const bt = p(t, .4, 9.6), bx = 250 + Math.sin(t * .9) * 30, by = lerp(600, 80, sine(bt));
+  const bt = p(t, .4, 9.6), bx = 330 + Math.sin(t * .9) * 30, by = lerp(600, 80, sine(bt));
   g.save(); g.translate(bx, by); g.rotate(Math.sin(t * 1.3) * .05);
   g.beginPath(); g.moveTo(0, 46); g.bezierCurveTo(-62, 10, -52, -60, 0, -60); g.bezierCurveTo(52, -60, 62, 10, 0, 46); g.closePath();
   g.fillStyle = col(P.red); g.fill();
@@ -94,23 +94,33 @@ function city(t) {
 
 /* ---------- people ---------- */
 const CLOTH = ['ink','pink','lilac','red','blue','mustard','cream','olive'];
+function limb(a, b, w, c) { line(a, b, w + 3.4, P.ink); line(a, b, w, c); }
 function person(x, y, sc, ph, opt = {}) {
-  const k = sc, walk = opt.walk !== false, sw = walk ? Math.sin(ph) : 0, dir = opt.dir || 1;
-  const top = col(P[opt.top || 'ink']), bot = col(P[opt.bot || 'ink']);
+  const k = sc * 1.15, walk = opt.walk !== false, sw = walk ? Math.sin(ph) : 0, dir = opt.dir || 1;
+  const top = col(P[opt.top || 'ink']), bot = col(P[opt.bot || 'ink']), skin = col(P.skin);
   g.save(); g.translate(x, y); g.scale(dir, 1);
-  // legs
-  line([0, -18*k], [sw*7*k, 0], 5*k, col(P.ink)); line([0, -18*k], [-sw*7*k, 0], 5*k, col(P.ink));
-  // body
-  poly([[-7*k,-40*k],[7*k,-40*k],[8*k,-16*k],[-8*k,-16*k]], top, 2*k);
-  poly([[-8*k,-20*k],[8*k,-20*k],[8*k,-15*k],[-8*k,-15*k]], bot, 1.6*k);
-  // arms
-  const a = opt.wave ? -1.1 + Math.sin(ph*2)*.4 : sw * .5;
-  line([6*k, -37*k], [6*k + Math.sin(a)*14*k, -37*k + Math.cos(a)*14*k], 4*k, col(P.skin));
-  line([-6*k, -37*k], [-6*k - sw*6*k, -24*k], 4*k, col(P.skin));
-  if (opt.bag) poly([[8*k,-28*k],[16*k,-28*k],[16*k,-18*k],[8*k,-18*k]], col(P[opt.bag]), 1.6*k);
-  // head and hair
-  circ(0, -47*k, 7*k, col(P.skin), 2*k);
-  g.beginPath(); g.arc(0, -48*k, 7.4*k, Math.PI, 0); g.fillStyle = col(P.ink); g.fill();
+  // legs with shoes
+  limb([-3*k, -26*k], [-3*k + sw*8*k, -2*k], 5.5*k, bot); limb([3*k, -26*k], [3*k - sw*8*k, -2*k], 5.5*k, bot);
+  circ(-3*k + sw*8*k + 2*k, -1*k, 3*k, col(P.ink), 0); circ(3*k - sw*8*k + 2*k, -1*k, 3*k, col(P.ink), 0);
+  if (opt.skirt) poly([[-6*k,-34*k],[6*k,-34*k],[10*k,-18*k],[-10*k,-18*k]], bot, 2.6);
+  // back arm, torso, front arm
+  const a = opt.wave ? -2.4 + Math.sin(ph * 2) * .35 : sw * .55;
+  limb([-5*k, -46*k], [-5*k - sw*7*k, -31*k], 4.2*k, skin);
+  g.beginPath(); g.moveTo(-7*k,-50*k); g.quadraticCurveTo(0,-54*k,7*k,-50*k); g.lineTo(8*k,-26*k); g.lineTo(-8*k,-26*k); g.closePath();
+  g.fillStyle = top; g.fill(); g.lineWidth = 2.6; g.strokeStyle = P.ink; g.stroke();
+  if (opt.stripe) for (let j = 0; j < 3; j++) line([-7*k, (-45+j*7)*k], [7*k, (-45+j*7)*k], 2.4*k, P.ink);
+  const hx = 6*k + Math.sin(a)*15*k, hy = -47*k + Math.cos(a)*15*k;
+  limb([6*k, -47*k], [hx, hy], 4.2*k, skin);
+  if (opt.bag) { poly([[hx-6*k,hy+2*k],[hx+8*k,hy+2*k],[hx+9*k,hy+16*k],[hx-7*k,hy+16*k]], col(P[opt.bag]), 2.4); line([hx-2*k,hy+2*k],[hx+1*k,hy-3*k],1.6); }
+  if (opt.balloon) { line([hx, hy], [hx + 4*k, hy - 34*k], 1.4); circ(hx + 4*k, hy - 42*k, 8*k, col(P[opt.balloon]), 2.4); }
+  // neck, head, hair
+  circ(0, -59*k, 7.5*k, skin, 2.6);
+  const hair = opt.hair || 0;
+  g.fillStyle = col(P.ink);
+  if (hair === 0) { g.beginPath(); g.arc(0, -60*k, 8*k, Math.PI, 0); g.fill(); }
+  else if (hair === 1) { g.beginPath(); g.arc(0, -60*k, 8*k, Math.PI, 0); g.fill(); circ(0, -70*k, 4.5*k, col(P.ink), 0); }
+  else if (hair === 2) { g.fillRect(-8.5*k, -66*k, 17*k, 16*k); circ(0, -59*k, 6*k, skin, 0); g.beginPath(); g.arc(0, -61*k, 8.5*k, Math.PI, 0); g.fill(); }
+  else { g.fillStyle = col(P[opt.cap || 'red']); g.beginPath(); g.arc(0, -61*k, 8.5*k, Math.PI, 0); g.fill(); g.fillRect(0, -62*k, 12*k, 3*k); }
   g.restore();
 }
 function dog(x, y, k, ph, dir) {
@@ -125,54 +135,49 @@ function dog(x, y, k, ph, dir) {
 /* ---------- walkers on the plaza (iso paths in front of the building) ---------- */
 const WALK = [...Array(26)].map((_, i) => {
   const lane = rnd() < .5 ? 'x' : 'y';
-  return { lane, off: 6.6 + rnd()*2.6, s0: rnd()*14 - 3, v: (.35 + rnd()*.35) * (rnd() < .5 ? 1 : -1),
+  return { lane, off: rnd() < .5 ? 9.4 + rnd()*1.4 : -1.4 - rnd()*1.2, s0: rnd()*14 - 3, v: (.35 + rnd()*.35) * (rnd() < .5 ? 1 : -1),
            top: CLOTH[Math.floor(rnd()*8)], bot: CLOTH[Math.floor(rnd()*8)], bag: rnd() < .4 ? ['pink','cream','mustard'][Math.floor(rnd()*3)] : null,
-           kid: rnd() < .18, dog: rnd() < .12, ph: rnd()*6 };
+           kid: rnd() < .18, dog: rnd() < .12, ph: rnd()*6, hair: Math.floor(rnd()*4), skirt: rnd() < .3, stripe: rnd() < .25, balloon: rnd() < .08 ? 'red' : null, cap: ['red','blue','mustard'][Math.floor(rnd()*3)] };
 });
 function walkers(t, layer) {
   WALK.forEach(w => {
     let s = w.s0 + w.v * t; s = ((s + 3) % 14 + 14) % 14 - 3;
-    const q = w.lane === 'x' ? [s, w.off, 0] : [w.off, s, 0];
+    const q = w.off < 0 ? (w.lane === 'x' ? [s, w.off, 0] : [w.off, s, 0]) : (w.lane === 'x' ? [s, w.off, 0] : [w.off - .4, s, 0]);
     const depth = q[0] + q[1];
-    if ((layer === 'back') !== (depth < 12.6)) return;
+    if ((layer === 'back') !== (w.off < 0)) return;
     const [x, y] = iso(...q), sc = w.kid ? .85 : 1.25;
     const dir = (w.lane === 'x') === (w.v > 0) ? 1 : -1;
-    person(x, y, sc, t * 9 + w.ph, { top: w.top, bot: w.bot, bag: w.bag, dir });
+    person(x, y, sc, t * 9 + w.ph, { top: w.top, bot: w.bot, bag: w.bag, dir, hair: w.hair, skirt: w.skirt, stripe: w.stripe, balloon: w.balloon, cap: w.cap });
     if (w.dog) dog(x + dir * 30, y + 4, .8, t * 12, dir);
   });
 }
 
 /* ---------- children playing: ball toss, swing, see-saw ---------- */
 function kids(t) {
-  const a = iso(8.2, 1.4, 0), b = iso(9.6, 3.6, 0);
-  person(...a, .85, 0, { walk: false, top: 'red', wave: true });
-  person(...b, .85, 0, { walk: false, top: 'blue', dir: -1, wave: true });
-  const u = (t * .9) % 1, bx = lerp(a[0], b[0], (Math.floor(t*.9)%2) ? 1-u : u), by = lerp(a[1], b[1], (Math.floor(t*.9)%2) ? 1-u : u) - 44 - Math.sin(u*Math.PI)*70;
-  circ(bx, by, 8, col(P.mustard), 2);
-  // swing
-  const [sx, sy] = iso(3.6, 8.6, 0);
-  line([sx-34, sy], [sx-34, sy-96], 3); line([sx+34, sy], [sx+34, sy-96], 3); line([sx-40, sy-96], [sx+40, sy-96], 4);
-  const ang = Math.sin(t * 2.6) * .55, rx = sx + Math.sin(ang) * 70, ry = sy - 96 + Math.cos(ang) * 70;
-  line([sx, sy-96], [rx, ry], 1.8);
-  person(rx, ry + 12, .75, 0, { walk: false, top: 'mustard' });
-  // see-saw
-  const [qx, qy] = iso(.9, 7.6, 0), tilt = Math.sin(t * 2.2) * .25;
-  poly([[qx-8,qy],[qx+8,qy],[qx,qy-18]], col(P.red), 2);
-  const ex = Math.cos(tilt) * 60, ey = Math.sin(tilt) * 60;
-  line([qx-ex, qy-18-ey], [qx+ex, qy-18+ey], 5);
-  person(qx-ex, qy-18-ey, .7, 0, { walk: false, top: 'pink' }); person(qx+ex, qy-18+ey, .7, 0, { walk: false, top: 'lilac', dir: -1 });
+  const z = .45, a = iso(.6, 7.9, z), b = iso(2.0, 8.4, z);
+  person(...a, .7, 0, { walk: false, top: 'red', wave: true, hair: 1 });
+  person(...b, .7, 0, { walk: false, top: 'blue', dir: -1, wave: true, cap: 'mustard', hair: 3 });
+  const u = (t * .9) % 1, fl = Math.floor(t * .9) % 2, bx = lerp(a[0], b[0], fl ? 1 - u : u), by = lerp(a[1], b[1], fl ? 1 - u : u) - 52 - Math.sin(u * Math.PI) * 60;
+  circ(bx, by, 8, col(P.mustard), 2.4);
+  // kid on a scooter crossing the terrace, and a parent with a child on the shoulders
+  const sx = ((t * .5) % 1), [kx, ky] = iso(4.2 + sx * 3.4, 8.3, z);
+  line([kx - 10, ky], [kx + 14, ky], 3); line([kx + 12, ky], [kx + 10, ky - 34], 2.6);
+  person(kx, ky - 3, .62, t * 2, { walk: false, top: 'mustard', hair: 0 });
+  const [px, py] = iso(6.2, 8.0, z);
+  person(px, py, 1.05, t * 4, { walk: false, top: 'cream', bot: 'blue', hair: 2 });
+  person(px, py - 66, .55, 0, { walk: false, top: 'pink', wave: true, cap: 'blue', hair: 3 });
 }
-
 /* ---------- plaza, trees, LED kiosk ---------- */
 function ground(t) {
-  poly(P3([[-3.2,-3.2,0],[18,-3.2,0],[18,18,0],[-3.2,18,0]]), col(P.plaza), 2.4);
-  poly(P3([[6.4,-.4,0],[11,-.4,0],[11,6.2,0],[6.4,6.2,0]]), col(P.lilac), 2.4);         // lilac plaza
-  g.fillStyle = col(P.ink, .4); for (let k = 0; k < 160; k++) { const q = iso(6.6 + (k*1.37)%4.3, -.2 + (k*2.71)%6.3, 0); g.fillRect(q[0], q[1], 2, 2); }
-  poly(P3([[-.4,6.4,0],[6.2,6.4,0],[6.2,10,0],[-.4,10,0]]), col(P.cream), 2.4);           // playground sand
+  poly(P3([[-8,-7,0],[18,-7,0],[18,18,0],[-8,18,0]]), col(P.plaza), 3);
+  poly(P3([[8.4,-2.6,0],[12,-2.6,0],[12,9,0],[8.4,9,0]]), col(P.lilac), 3);           // lilac path (right)
+  g.fillStyle = col(P.ink, .4); for (let k = 0; k < 220; k++) { const q = iso(8.6 + (k*1.37)%3.2, -2.4 + (k*2.71)%11.2, 0); g.fillRect(q[0], q[1], 2.4, 2.4); }
+  poly(P3([[-4,9.1,0],[12,9.1,0],[12,12,0],[-4,12,0]]), col(P.pink), 3);              // pink street (front)
+  for (let x = -3.6; x < 12; x += 1.1) poly(P3([[x,10.4,0],[x+.6,10.4,0],[x+.6,10.6,0],[x,10.6,0]]), col(P.white), 0);
 }
 function tree(x, y, z, r, c) { const [a, b] = iso(x, y, z); line([a, b], [a, b - r*1.4], 4); blob(a, b - r*1.6, r, col(P[c])); }
 function kiosk(t) {
-  const q = (x,y,z) => iso(x,y,z), x0 = 9.6, y0 = 5.4;
+  const q = (x,y,z) => iso(x,y,z), x0 = 9.0, y0 = 6.6;
   poly(P3([[x0,y0,0],[x0+.5,y0,0],[x0+.5,y0,1.8],[x0,y0,1.8]]), col(P.grey));
   poly(P3([[x0+.5,y0,0],[x0+.5,y0+.25,0],[x0+.5,y0+.25,1.8],[x0+.5,y0,1.8]]), col(P.ink));
   const s = P3([[x0+.06,y0,.5],[x0+.44,y0,.5],[x0+.44,y0,1.6],[x0+.06,y0,1.6]]);
@@ -182,9 +187,10 @@ function kiosk(t) {
 
 /* ---------- neighbouring blocks (reference colours and patterns) ---------- */
 const HOOD = [ // x0,y0,x1,y1,h, side colour, top colour, pattern
-  [-3,.2,-.8,4.6,2.8,'lilac','lilac2','stripes'],
-  [-2.9,-2.9,3.8,-.9,7.6,'ink','grey','brick'],
-  [7.6,-2.9,10.8,-.9,2.4,'pink','cream','grid'],
+  [-7.5,-1,-3.2,5.5,3.2,'lilac','lilac2','stripes'],
+  [-3.4,-6.5,4,-3.2,8.6,'ink','grey','brick'],
+  [9.4,-6,13,-2.6,2.6,'pink','cream','grid'],
+  [5,-6.5,9,-3.6,4.4,'cream','mustard','grid'],
 ];
 const HWIN = HOOD.map(() => [...Array(80)].map(() => 6.3 + rnd() * 3));
 function hoodBox(t, [x0,y0,x1,y1,h,c,ct,pat], hi) {
@@ -215,64 +221,124 @@ function hood(t) {
 }
 
 /* ---------- the building: an iso box with a per-building facade ---------- */
-const B = { E: { w: 6, d: 6, h: 6, frame: 'white', inner: 'green', glass: 'glass' } }[BLD] || { w: 6, d: 6, h: 6, frame: 'white', inner: 'green', glass: 'glass' };
-const WIN = []; // per window state: light-on time, blind phase, open phase, resident
-for (let f = 0; f < B.h; f++) for (let i = 0; i < Math.max(B.w, B.d); i++) for (const face of ['L','R'])
-  WIN.push({ f, i, face, on: 6.4 + rnd() * 3.2, blind: rnd(), bsp: .25 + rnd() * .4, open: rnd() < .22 ? rnd() * 8 : -1, res: rnd() < .2 ? rnd() * 8 : -1, top: CLOTH[Math.floor(rnd()*8)] });
-const winAt = (face, i, f) => WIN.find(w => w.face === face && w.i === i && w.f === f);
-// face coordinates: L face lies at y = d (u runs along x), R face at x = w (u runs along y, from d down to 0)
-const F = { L: (u, z, n = 0) => iso(u, B.d + n, z), R: (u, z, n = 0) => iso(B.w + n, B.d - u, z) };
+/* ---------- Building E, drawn from the render ----------
+   7 x 7 bays; ground floor, three single floors and a double-height top floor; thick white frame with deep
+   recessed bays, a curved grey-brick soffit at the top of every bay, green window frames and rails,
+   tall grey-brick pointed arches on the lower left face, one column of solid dark-brick bays on the right face,
+   all on a plinth terrace with a railing and a stair. */
+const B = { w: 7, d: 7, Z0: .45, lev: [0, 1, 2, 3, 4, 5.9], fr: .26, sl: .22, dep: .16 };
+const C = { L: '#f2efe8', R: '#d6d2c9', top: '#e8e5de', rev: '#b7b2a8', soff: '#a29e96', brick: '#77746f', green: '#9fd39b', green2: '#5fa65c', glass: '#bcd5e3', plinth: '#c9c6bf' };
+const WIN = {};
+for (const face of ['L','R']) for (let l = 0; l < 5; l++) for (let i = 0; i < 7; i++)
+  WIN[face+l+i] = { on: 6.3 + rnd() * 3.2, blind: rnd(), bsp: .22 + rnd() * .35, open: rnd() < .2 ? rnd() * 8 : -1, res: rnd() < .22 && l > 0 ? rnd() * 8 : -1, top: CLOTH[Math.floor(rnd()*8)], hair: Math.floor(rnd()*4) };
+const F = { L: (u, z, n = 0) => iso(u, B.d + n, z + B.Z0), R: (u, z, n = 0) => iso(B.w + n, B.d - u, z + B.Z0) };
 function quad(face, u0, z0, u1, z1, n, fill, lw) { const f = F[face]; poly([f(u0,z0,n), f(u1,z0,n), f(u1,z1,n), f(u0,z1,n)], fill, lw); }
-function building(t) {
-  const { w, d, h } = B;
-  // faces
-  quad('L', 0, 0, w, h, 0, col(P[B.frame]), 2.6);
-  quad('R', 0, 0, d, h, 0, col(P[B.frame], 1.25), 2.6);
-  poly(P3([[0,0,h],[w,0,h],[w,d,h],[0,d,h]]), col(P[B.frame], .6), 2.6);
-  for (const face of ['L','R']) {
-    const n = face === 'L' ? w : d, sh = face === 'R' ? 1.25 : 1;
-    for (let f = 0; f < h; f++) for (let i = 0; i < n; i++) {
-      const W0 = winAt(face, i, f), m = .14, u0 = i + m, u1 = i + 1 - m, z0 = f + .1, z1 = f + .86;
-      if (f === 0) { quad(face, u0, 0, u1, .9, 0, col(P.grey, sh), 2); continue; }   // ground-floor shopfronts
-      quad(face, u0, z0, u1, z1, 0, col(P[B.inner], sh), 2);                         // green recess
-      const lit = t > W0.on, glassC = lit ? P.lit : col(P.glass, sh);
-      quad(face, u0 + .1, z0 + .12, u1 - .28, z1 - .16, 0, glassC, 1.8);             // glass
-      // curved soffit at the top of each bay
-      const f_ = F[face]; g.beginPath(); const a = f_(u0, z1), b = f_(u1, z1), c = f_((u0+u1)/2, z1 - .16);
-      g.moveTo(...a); g.quadraticCurveTo(c[0], c[1] - 6, ...b); g.lineWidth = 2; g.strokeStyle = P.ink; g.stroke();
-      // blind sliding up and down
-      const bl = .5 + .5 * Math.sin(t * W0.bsp * 2 + W0.blind * 6.28);
-      if (bl > .08) quad(face, u0 + .1, z1 - .16 - (z1 - z0 - .28) * bl, u1 - .28, z1 - .16, 0, col(P.mustard, sh), 1.6);
-      // casement window swinging open and shut
-      if (W0.open >= 0) {
-        const o = sine(p(t, W0.open, W0.open + .8)) * (1 - sine(p(t, W0.open + 2.4, W0.open + 3.2))), ang = o * 1.1, lw = .3;
-        const hinge = u1 - .28, fx = hinge - Math.cos(ang) * lw, fn = Math.sin(ang) * lw;
-        poly([f_(hinge, z0+.12), f_(fx, z0+.12, fn), f_(fx, z1-.16, fn), f_(hinge, z1-.16)], col(P.cream), 1.8);
-      }
-      // balcony rail
-      quad(face, u0, z0, u1, z0 + .28, .12, null, 1.8);
-      for (let k = 1; k < 5; k++) { const uu = lerp(u0, u1, k / 5); line(f_(uu, z0, .12), f_(uu, z0 + .28, .12), 1.4, col(P.green2)); }
-      // a resident steps out onto the balcony and back in
-      if (W0.res >= 0) {
-        const r = p(t, W0.res, W0.res + .6) * (1 - p(t, W0.res + 2.6, W0.res + 3.2));
-        if (r > 0) { const [px, py] = f_((u0 + u1) / 2, z0 + .02, .06 * r); g.globalAlpha = r; person(px, py, .36, 0, { walk: false, top: W0.top, wave: true }); g.globalAlpha = 1; }
-      }
+const shade = (face, c) => col(c, face === 'R' ? 1.2 : 1);
+function plinth() {
+  const h = B.Z0, x1 = 8.0, y1 = 8.9;
+  poly(P3([[-.9,y1,0],[x1,y1,0],[x1,y1,h],[-.9,y1,h]]), col(C.plinth));
+  poly(P3([[x1,y1,0],[x1,-.9,0],[x1,-.9,h],[x1,y1,h]]), col(C.plinth, 1.2));
+  poly(P3([[-.9,-.9,h],[x1,-.9,h],[x1,y1,h],[-.9,y1,h]]), col(P.paper));
+  // stair cut into the front of the plinth
+  for (let k = 0; k < 3; k++) { const y = y1 + .25 * (3 - k), z = h * (k + 1) / 3; poly(P3([[2.6,y,z],[3.6,y,z],[3.6,y-.25,z],[2.6,y-.25,z]]), col(P.white), 2); poly(P3([[2.6,y,0],[3.6,y,0],[3.6,y,z],[2.6,y,z]]), col(C.plinth, .8), 2); }
+}
+function railing(front) { // white railing along the plinth edge
+  const h = B.Z0, x1 = 8.0, y1 = 8.9, rh = .55;
+  if (front === 'L') { for (let x = -.9; x <= x1 + .01; x += .22) if (x < 2.6 || x > 3.6) line(iso(x, y1, h), iso(x, y1, h + rh), 1.8); line(iso(-.9, y1, h + rh), iso(2.6, y1, h + rh), 2.6); line(iso(3.6, y1, h + rh), iso(x1, y1, h + rh), 2.6); }
+  else { for (let y = -.9; y <= y1 + .01; y += .22) line(iso(x1, y, h), iso(x1, y, h + rh), 1.8); line(iso(x1, -.9, h + rh), iso(x1, y1, h + rh), 2.6); }
+}
+function bay(t, face, i, l) {
+  const { fr, sl, dep, lev } = B, f = F[face], W0 = WIN[face+l+i];
+  const u0 = i + fr / 2, u1 = i + 1 - fr / 2, z0 = l === 0 ? .04 : lev[l] + sl / 2, z1 = lev[l+1] - sl / 2;
+  const brickBay = face === 'R' && i === 4 && l > 0, archBay = face === 'L' && i >= 1 && i <= 5 && l >= 1 && l <= 3;
+  const lit = t > W0.on, glassC = lit ? P.lit : shade(face, C.glass);
+  g.save();
+  const o = [f(u0,z0), f(u1,z0), f(u1,z1), f(u0,z1)];
+  g.beginPath(); o.forEach((q,j)=>j?g.lineTo(...q):g.moveTo(...q)); g.closePath(); g.clip();
+  poly(o, shade(face, C.rev), 0);                                            // reveals
+  const b = (a, z) => f(a, z, -dep), bq = (a0, c0, a1, c1, fill, lw = 2) => poly([b(a0,c0), b(a1,c0), b(a1,c1), b(a0,c1)], fill, lw);
+  if (brickBay) {
+    bq(u0-.3, z0-.3, u1+.3, z1+.3, shade(face, C.brick), 0);
+    for (let z = z0; z < z1; z += .1) line(b(u0-.3, z), b(u1+.3, z), 1, 'rgba(0,0,0,.35)');
+  } else if (l === 0) {                                                       // ground floor: green-framed glazing
+    bq(u0-.3, z0-.3, u1+.3, z1+.3, shade(face, C.green), 0);
+    bq(u0+.06, z0, u1-.06, z1-.08, glassC, 2.2);
+    line(b((u0+u1)/2, z0), b((u0+u1)/2, z1-.08), 2.6, col(C.green2));
+  } else {
+    // green frame wall with a glazed door and a green side panel
+    bq(u0-.3, z0-.3, u1+.3, z1+.3, shade(face, C.green), 0);
+    const gu0 = u0 + .26, gu1 = u1 - .06, gz1 = l === 4 ? z1 - .1 : z1 - .12;
+    bq(gu0, z0, gu1, gz1, glassC, 2.2);
+    if (l === 4) line(b(gu0, (z0+gz1)/2), b(gu1, (z0+gz1)/2), 2.6, col(C.green2));      // duplex transom
+    line(b((gu0+gu1)/2, z0), b((gu0+gu1)/2, gz1), 2.2, col(C.green2));
+    // curtain/blind drifting up and down
+    const bl = .5 + .5 * Math.sin(t * W0.bsp * 2 + W0.blind * 6.28);
+    if (bl > .1) bq(gu0 + .04, gz1 - (gz1 - z0) * .8 * bl, gu1 - .04, gz1 - .02, lit ? '#ffe9a8' : shade(face, P.cream), 1.6);
+    // casement leaf swinging open
+    if (W0.open >= 0) {
+      const op = sine(p(t, W0.open, W0.open + .8)) * (1 - sine(p(t, W0.open + 2.4, W0.open + 3.2))), ang = op * 1.0, lw = (gu1 - gu0) / 2;
+      poly([b(gu1, z0), b(gu1 - Math.cos(ang)*lw, z0), b(gu1 - Math.cos(ang)*lw, gz1), b(gu1, gz1)].map((q, j) => j === 1 || j === 2 ? [q[0], q[1]] : q), glassC, 0);
+      const fn = Math.sin(ang) * lw;
+      poly([f(gu1, z0, -dep), f(gu1 - Math.cos(ang)*lw, z0, -dep + fn), f(gu1 - Math.cos(ang)*lw, gz1, -dep + fn), f(gu1, gz1, -dep)], shade(face, '#dfeef5'), 2.2);
+    }
+    // tall grey-brick pointed arches on the lower left face (span floors 1-3)
+    if (archBay) {
+      const ia = i + .5, w2 = .24, zs = 1.6, za = 3.85, Rr = 2 * w2, th = Math.PI / 3, nb = -dep * .5;
+      const q = (u, z) => f(u, z, nb);
+      g.beginPath();
+      g.moveTo(...q(u0 - .4, lev[1])); g.lineTo(...q(u1 + .4, lev[1])); g.lineTo(...q(u1 + .4, lev[4])); g.lineTo(...q(u0 - .4, lev[4])); g.closePath();
+      g.moveTo(...q(ia - w2, lev[1])); g.lineTo(...q(ia - w2, zs));
+      for (let k = 1; k <= 12; k++) { const a = th * k / 12; g.lineTo(...q(ia + w2 - Rr * Math.cos(a), zs + (za - zs) * Math.sin(a) / Math.sin(th))); }
+      for (let k = 11; k >= 0; k--) { const a = th * k / 12; g.lineTo(...q(ia - w2 + Rr * Math.cos(a), zs + (za - zs) * Math.sin(a) / Math.sin(th))); }
+      g.lineTo(...q(ia + w2, lev[1])); g.closePath();
+      g.fillStyle = shade(face, C.brick); g.fill('evenodd'); g.lineWidth = 2.4; g.strokeStyle = P.ink; g.stroke();
+      g.save(); g.globalAlpha = .3; for (let z = lev[1]; z < lev[4]; z += .12) { line(q(u0, z), q(ia - w2 - .02, z), 1, '#000'); line(q(ia + w2 + .02, z), q(u1, z), 1, '#000'); } g.restore();
+    }
+    // curved soffit: the grey brick head of the bay is arch-shaped (deep at the jambs, thin in the middle)
+    if (!archBay || l === 3) {
+      const sd = l === 4 ? .42 : .3, n2 = -dep * .3;
+      g.beginPath(); g.moveTo(...f(u0, z1 + .06, n2)); g.lineTo(...f(u1, z1 + .06, n2));
+      for (let k = 0; k <= 16; k++) { const a = 1 - k / 16; g.lineTo(...f(lerp(u0, u1, a), z1 - sd + sd * .88 * Math.sin(Math.PI * a), n2)); }
+      g.closePath(); g.fillStyle = shade(face, C.soff); g.fill(); g.lineWidth = 2.4; g.strokeStyle = P.ink; g.stroke();
+    }
+    // resident steps out and waves
+    if (W0.res >= 0) {
+      const r = p(t, W0.res, W0.res + .6) * (1 - p(t, W0.res + 2.6, W0.res + 3.2));
+      if (r > 0) { const [px, py] = f((u0 + u1) / 2 + .1, z0 + .03, -dep + .1 + .18 * r); g.globalAlpha = r; person(px, py, .42, t * 3, { walk: false, top: W0.top, hair: W0.hair, wave: true }); g.globalAlpha = 1; }
+    }
+    // green balcony rail at the front
+    if (!archBay || l === 3) {
+      const rz = z0 + .34, n3 = -.06;
+      line(f(u0, rz, n3), f(u1, rz, n3), 2.6, col(C.green2));
+      for (let k = 1; k < 9; k++) { const uu = lerp(u0, u1, k / 9); line(f(uu, z0, n3), f(uu, rz, n3), 1.6, col(C.green2)); }
     }
   }
+  g.restore();
+  poly(o, null, 2.4);
 }
-
+function building(t) {
+  const { w, d, lev } = B, H = lev[5];
+  plinth(); railing('R');
+  quad('L', 0, 0, w, H, 0, col(C.L), 3.4);
+  quad('R', 0, 0, d, H, 0, col(C.R), 3.4);
+  for (const face of ['L','R']) for (let l = 0; l < 5; l++) for (let i = 0; i < 7; i++) bay(t, face, i, l);
+  // roof with parapet
+  const top = (x, y, z) => iso(x, y, z + B.Z0);
+  poly([top(0,0,H), top(w,0,H), top(w,d,H), top(0,d,H)], col(C.top), 3.4);
+  poly([top(.28,.28,H), top(w-.28,.28,H), top(w-.28,d-.28,H), top(.28,d-.28,H)], col('#cfcbc3'), 2.4);
+  poly([top(1.6,1.6,H), top(2.4,1.6,H), top(2.4,2.2,H), top(1.6,2.2,H)], col(P.grey), 2);
+}
 /* ---------- frame ---------- */
 window.renderFrame = function (t) {
   N = sine(p(t, 6.0, 8.4));
   g.clearRect(0, 0, W, H);
-  sky(t); city(t); ground(t);
-  tree(-1.2, 6.8, 0, 40, 'blue'); hood(t);
+  sky(t); city(t); ground(t); hood(t);
+  tree(-1.9, 6.4, 0, 46, 'blue'); tree(-2.2, 1.0, 0, 38, 'olive');
   walkers(t, 'back');
   building(t);
-  kiosk(t); kids(t);
-  tree(10.6, -.6, 0, 40, 'blue'); tree(6.9, 9.2, 0, 38, 'olive'); tree(10.4, 8.4, 0, 44, 'blue');
+  kids(t); railing('L');
+  tree(9.6, -1.6, 0, 42, 'olive'); tree(10.2, 3.6, 0, 46, 'blue'); kiosk(t);
   walkers(t, 'front');
-  // little e/ts signature
   g.fillStyle = P.ink; g.fillRect(944, 1278, 98, 46); g.fillStyle = P.cream; g.font = '500 28px monospace'; g.fillText('e/ts', 960, 1310);
 };
 window.ready = true; renderFrame(0);
